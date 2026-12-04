@@ -78,13 +78,49 @@ trait Auditable
     public static function bootAuditable()
     {
         if (App::getFacadeRoot() && Config::get('audit.enabled', true)) {
-            $registerObserver = fn() => static::observe(AuditableObserver::class);
+            $registerObserver = fn () => static::registerAuditableObserver();
 
             if (method_exists(static::class, 'whenBooted')) {
                 static::whenBooted($registerObserver);
             } else {
                 $registerObserver(); // fallback for Laravel 11
             }
+        }
+    }
+
+    /**
+     * Register the AuditableObserver on the model.
+     *
+     * The retrieved event fires for every hydrated model, so it is only
+     * listened to when it can be audited.
+     */
+    protected static function registerAuditableObserver(): void
+    {
+        $model = new static;
+
+        if ($model->shouldListenToRetrievedEvent()) {
+            static::observe(AuditableObserver::class);
+
+            return;
+        }
+
+        foreach ($model->getObservableEvents() as $event) {
+            if ($event !== 'retrieved' && method_exists(AuditableObserver::class, $event)) {
+                static::registerModelEvent($event, AuditableObserver::class.'@'.$event);
+            }
+        }
+    }
+
+    /**
+     * Determine whether the retrieved event listener is needed.
+     */
+    protected function shouldListenToRetrievedEvent(): bool
+    {
+        try {
+            return $this->isEventAuditable('retrieved');
+        } catch (\Throwable) {
+            // When it cannot be resolved on a fresh instance, keep listening
+            return true;
         }
     }
 
