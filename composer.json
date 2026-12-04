@@ -70,6 +70,15 @@
             ]
         }
     },
+    "config": {
+        "policy": {
+            "advisories": {
+                "ignore": {
+                    "laravel/framework": "you can install whichever laravel version you want to"
+                }
+            }
+        }
+    },
     "scripts": {
         "test": "phpunit",
         "format": "composer require --dev laravel/pint --quiet && pint --config .pint.json && composer remove --dev laravel/pint --no-update",
