@@ -27,8 +27,8 @@ jobs:
 
             - name: Install larastan
               run: |
-                  composer require --dev "larastan/larastan" --no-update
-                  composer update --prefer-dist --no-suggest
+                  composer require --dev "larastan/larastan" --no-update --no-blocking --no-interaction
+                  composer update --prefer-dist --no-progress --no-blocking --no-interaction
 
             - name: Run PHPStan
               run: ./vendor/bin/phpstan analyse --error-format=github --no-progress

@@ -6,7 +6,7 @@
          colors="true"
          processIsolation="false"
          stopOnError="false"
-         stopOnFailure="true"
+         stopOnFailure="false"
          cacheDirectory=".phpunit.cache"
          backupStaticProperties="false"
          failOnDeprecation="false"
