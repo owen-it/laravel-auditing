@@ -72,4 +72,24 @@ class ProcessDispatchAuditTest extends AuditingTestCase
                 && $instantiatedJob->withDelay(new DispatchAudit($model)) == 60;
         });
     }
+
+    public function test_it_can_serialize_queued_data(): void
+    {
+        $model = factory(Article::class)->create();
+        $event = new DispatchAudit($model);
+
+        // data saved as array by default
+        $this->assertStringContainsString('{s:5:"class";s:36:"OwenIt\Auditing\Tests\Models\Article";s:10:"model_data";a:', serialize($event));
+
+        // data saved as string, +33% size with base64, performance cost
+        $this->app['config']->set('audit.queue.serialize', true);
+        $serialized = serialize($event);
+
+        $this->assertStringContainsString('{s:5:"class";s:36:"OwenIt\Auditing\Tests\Models\Article";s:10:"model_data";s:', $serialized);
+
+        $unserialized = unserialize($serialized);
+
+        $this->assertNotSame($event->model, $unserialized->model);
+        $this->assertTrue($unserialized->model->is($model));
+    }
 }
