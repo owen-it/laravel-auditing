@@ -9,6 +9,7 @@ use OwenIt\Auditing\Events\DispatchingAudit;
 use OwenIt\Auditing\Models\Audit;
 use OwenIt\Auditing\Tests\AuditingTestCase;
 use OwenIt\Auditing\Tests\Models\Article;
+use OwenIt\Auditing\Tests\Models\ArticleAuditingRetrieved;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -127,5 +128,67 @@ class AuditableObserverTest extends AuditingTestCase
                 'restored',
             ],
         ];
+    }
+
+    public function test_it_does_not_listen_to_the_retrieved_event_when_it_is_not_audited(): void
+    {
+        Article::clearBootedModels();
+
+        $article = Article::factory()->create();
+
+        $dispatcher = Article::getEventDispatcher();
+        $this->assertFalse($dispatcher->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+
+        foreach (['created', 'updated', 'deleted', 'restoring', 'restored'] as $event) {
+            $this->assertTrue($dispatcher->hasListeners(\sprintf('eloquent.%s: %s', $event, Article::class)), $event);
+        }
+
+        $article->delete();
+        $article->restore();
+
+        $this->assertSame(
+            ['created', 'deleted', 'restored'],
+            Audit::query()->orderBy('id')->pluck('event')->all()
+        );
+    }
+
+    #[DataProvider('retrievedAuditEventsProvider')]
+    public function test_it_listens_to_the_retrieved_event_when_it_is_audited(array $auditEvents): void
+    {
+        $this->app['config']->set('audit.events', $auditEvents);
+        Article::clearBootedModels();
+
+        Article::factory()->create();
+
+        $this->assertTrue(Article::getEventDispatcher()->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+
+        Article::first();
+
+        $this->assertSame(1, Audit::query()->where('event', 'retrieved')->count());
+    }
+
+    public static function retrievedAuditEventsProvider(): array
+    {
+        return [
+            'event name' => [['created', 'retrieved']],
+            'event with attribute getter' => [['retrieved' => 'getRetrievedEventAttributes']],
+            'wildcard' => [['*']],
+            'partial wildcard' => [['retr*']],
+        ];
+    }
+
+    public function test_it_listens_to_the_retrieved_event_when_the_model_audits_it(): void
+    {
+        $this->app['config']->set('audit.events', ['created', 'updated']);
+        ArticleAuditingRetrieved::clearBootedModels();
+
+        Article::factory()->create();
+
+        $this->assertFalse(Article::getEventDispatcher()->hasListeners(\sprintf('eloquent.retrieved: %s', Article::class)));
+
+        $this->assertNotNull(ArticleAuditingRetrieved::first());
+
+        $this->assertTrue(ArticleAuditingRetrieved::getEventDispatcher()->hasListeners(\sprintf('eloquent.retrieved: %s', ArticleAuditingRetrieved::class)));
+        $this->assertSame(1, Audit::query()->where('event', 'retrieved')->count());
     }
 }
