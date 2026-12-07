@@ -2,6 +2,7 @@
 
 namespace OwenIt\Auditing\Events;
 
+use Illuminate\Support\Facades\Config;
 use OwenIt\Auditing\Contracts\Auditable;
 use ReflectionClass;
 
@@ -53,6 +54,10 @@ class DispatchAudit
             }
         }
 
+        if (Config::get('audit.queue.serialize')) {
+            $values['model_data'] = base64_encode(serialize($values['model_data']));
+        }
+
         return $values;
     }
 
@@ -67,6 +72,10 @@ class DispatchAudit
 
         if (! $model instanceof Auditable) {
             return;
+        }
+
+        if (Config::get('audit.queue.serialize')) {
+            $values['model_data'] = unserialize(base64_decode($values['model_data']));
         }
 
         $this->model = $model;
