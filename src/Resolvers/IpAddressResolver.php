@@ -8,8 +8,15 @@ use OwenIt\Auditing\Contracts\Resolver;
 
 class IpAddressResolver implements Resolver
 {
+    /** @var string|false */
+    public static $resolved = false;
+
     public static function resolve(Auditable $auditable): string
     {
-        return $auditable->preloadedResolverData['ip_address'] ?? Request::ip();
+        if (self::$resolved !== false) {
+            return self::$resolved;
+        }
+
+        return static::$resolved = (string) Request::ip();
     }
 }

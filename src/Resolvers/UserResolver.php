@@ -8,11 +8,18 @@ use OwenIt\Auditing\Contracts\UserResolver as Resolver;
 
 class UserResolver implements Resolver
 {
+    /** @var \Illuminate\Contracts\Auth\Authenticatable|null|false */
+    public static $resolved = false;
+
     /**
      * @return \Illuminate\Contracts\Auth\Authenticatable|null
      */
     public static function resolve()
     {
+        if (self::$resolved !== false) {
+            return self::$resolved;
+        }
+
         $guards = Config::get('audit.user.guards', [
             Config::get('auth.defaults.guard'),
         ]);
@@ -25,7 +32,7 @@ class UserResolver implements Resolver
             }
 
             if ($authenticated === true) {
-                return Auth::guard($guard)->user();
+                return self::$resolved = Auth::guard($guard)->user();
             }
         }
 

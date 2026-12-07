@@ -71,6 +71,11 @@ trait Auditable
     public $preloadedResolverData = [];
 
     /**
+     * @var array Preloaded attributes
+     */
+    public static $eventMapper = [];
+
+    /**
      * Auditable boot logic.
      *
      * @return void
@@ -378,6 +383,10 @@ trait Auditable
 
     protected function runResolvers(): array
     {
+        if (! empty($this->preloadedResolverData)) {
+            return array_diff_key($this->preloadedResolverData, ['user' => null]);
+        }
+
         $resolved = [];
         $resolvers = Config::get('audit.resolvers', []);
         if (empty($resolvers) && Config::has('audit.resolver')) {
@@ -455,13 +464,19 @@ trait Auditable
             return 'getCustomEventAttributes';
         }
 
+        if (!is_null(self::$eventMapper[$event] ?? null)) {
+            return self::$eventMapper[$event] ?: null;
+        }
+
+        self::$eventMapper[$event] = '';
+
         foreach ($this->getAuditEvents() as $key => $value) {
             $auditableEvent = is_int($key) ? $value : $key;
 
             $auditableEventRegex = sprintf('/%s/', preg_replace('/\*+/', '.*', $auditableEvent));
 
             if (preg_match($auditableEventRegex, $event)) {
-                return is_int($key) ? sprintf('get%sEventAttributes', ucfirst($event)) : $value;
+                return self::$eventMapper[$event] = is_int($key) ? sprintf('get%sEventAttributes', ucfirst($event)) : $value;
             }
         }
     }

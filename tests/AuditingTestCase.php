@@ -8,6 +8,8 @@ use OwenIt\Auditing\Resolvers\IpAddressResolver;
 use OwenIt\Auditing\Resolvers\UrlResolver;
 use OwenIt\Auditing\Resolvers\UserAgentResolver;
 use OwenIt\Auditing\Resolvers\UserResolver;
+use  OwenIt\Auditing\Tests\Models\Article;
+use  OwenIt\Auditing\Tests\Models\User;
 
 class AuditingTestCase extends TestCase
 {
@@ -58,6 +60,21 @@ class AuditingTestCase extends TestCase
         parent::setUp();
 
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+
+        UrlResolver::$resolved = false;
+        IpAddressResolver::$resolved = false;
+        UserAgentResolver::$resolved = false;
+        UserResolver::$resolved = false;
+        User::$eventMapper = [];
+        Article::$eventMapper = [];
     }
 
     /**

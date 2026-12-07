@@ -9,17 +9,20 @@ use OwenIt\Auditing\Contracts\Resolver;
 
 class UrlResolver implements Resolver
 {
+    /** @var string|false */
+    public static $resolved = false;
+
     public static function resolve(Auditable $auditable): string
     {
-        if (! empty($auditable->preloadedResolverData['url'] ?? null)) {
-            return $auditable->preloadedResolverData['url'] ?? '';
+        if (self::$resolved !== false) {
+            return self::$resolved;
         }
 
         if (App::runningInConsole()) {
-            return self::resolveCommandLine();
+            return self::$resolved = self::resolveCommandLine();
         }
 
-        return Request::fullUrl();
+        return self::$resolved = Request::fullUrl();
     }
 
     public static function resolveCommandLine(): string

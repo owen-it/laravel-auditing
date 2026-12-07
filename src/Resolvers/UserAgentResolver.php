@@ -8,8 +8,15 @@ use OwenIt\Auditing\Contracts\Resolver;
 
 class UserAgentResolver implements Resolver
 {
+    /** @var string|false */
+    public static $resolved = false;
+
     public static function resolve(Auditable $auditable): string
     {
-        return $auditable->preloadedResolverData['user_agent'] ?? Request::header('User-Agent', '');
+        if (self::$resolved !== false) {
+            return self::$resolved;
+        }
+
+        return self::$resolved = Request::header('User-Agent', '');
     }
 }
