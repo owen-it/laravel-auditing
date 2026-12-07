@@ -183,6 +183,7 @@ return [
         'connection' => 'sync',
         'queue' => 'default',
         'delay' => 0,
+        'serialize' => false, // serialize data to avoid NoSQL databases problems
     ],
 
     /*
