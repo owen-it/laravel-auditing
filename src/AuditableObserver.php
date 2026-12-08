@@ -18,6 +18,11 @@ class AuditableObserver
     public static $restoring = [];
 
     /**
+     * @var array<string,string> Preloaded attributes
+     */
+    public static $eventMapper = [];
+
+    /**
      * Handle the retrieved event.
      *
      * @return void

@@ -3,13 +3,12 @@
 namespace OwenIt\Auditing\Tests;
 
 use Orchestra\Testbench\TestCase;
+use OwenIt\Auditing\AuditableObserver;
 use OwenIt\Auditing\AuditingServiceProvider;
 use OwenIt\Auditing\Resolvers\IpAddressResolver;
 use OwenIt\Auditing\Resolvers\UrlResolver;
 use OwenIt\Auditing\Resolvers\UserAgentResolver;
 use OwenIt\Auditing\Resolvers\UserResolver;
-use  OwenIt\Auditing\Tests\Models\Article;
-use  OwenIt\Auditing\Tests\Models\User;
 
 class AuditingTestCase extends TestCase
 {
@@ -32,6 +31,8 @@ class AuditingTestCase extends TestCase
         $app['config']->set('audit.drivers.database.table', 'audit_testing');
         $app['config']->set('audit.drivers.database.connection', 'testing');
         $app['config']->set('audit.user.morph_prefix', 'prefix');
+        $app['config']->set('audit.cache_resolvers', true);
+        $app['config']->set('audit.cache_event_resolvers', true);
         $app['config']->set('audit.user.resolver', UserResolver::class);
         $app['config']->set('audit.user.guards', [
             'web',
@@ -73,8 +74,7 @@ class AuditingTestCase extends TestCase
         IpAddressResolver::$resolved = false;
         UserAgentResolver::$resolved = false;
         UserResolver::$resolved = false;
-        User::$eventMapper = [];
-        Article::$eventMapper = [];
+        AuditableObserver::$eventMapper = [];
     }
 
     /**

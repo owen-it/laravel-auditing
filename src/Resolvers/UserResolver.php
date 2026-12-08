@@ -16,7 +16,7 @@ class UserResolver implements Resolver
      */
     public static function resolve()
     {
-        if (self::$resolved !== false) {
+        if (self::$resolved !== false && Config::get('audit.cache_resolvers')) {
             return self::$resolved;
         }
 

@@ -71,11 +71,6 @@ trait Auditable
     public $preloadedResolverData = [];
 
     /**
-     * @var array Preloaded attributes
-     */
-    public static $eventMapper = [];
-
-    /**
      * Auditable boot logic.
      *
      * @return void
@@ -383,10 +378,6 @@ trait Auditable
 
     protected function runResolvers(): array
     {
-        if (! empty($this->preloadedResolverData)) {
-            return array_diff_key($this->preloadedResolverData, ['user' => null]);
-        }
-
         $resolved = [];
         $resolvers = Config::get('audit.resolvers', []);
         if (empty($resolvers) && Config::has('audit.resolver')) {
@@ -400,9 +391,16 @@ trait Auditable
                 continue;
             }
 
+            if (array_key_exists($name, $this->preloadedResolverData)) {
+                $resolved[$name] = $this->preloadedResolverData[$name];
+
+                continue;
+            }
+
             if (! is_subclass_of($implementation, Resolver::class)) {
                 throw new AuditingException('Invalid Resolver implementation for: '.$name);
             }
+
             $resolved[$name] = call_user_func([$implementation, 'resolve'], $this);
         }
 
@@ -411,6 +409,7 @@ trait Auditable
 
     public function preloadResolverData()
     {
+        $this->preloadedResolverData = [];
         $this->preloadedResolverData = $this->runResolvers();
 
         $user = $this->resolveUser();
@@ -464,21 +463,30 @@ trait Auditable
             return 'getCustomEventAttributes';
         }
 
-        if (!is_null(self::$eventMapper[$event] ?? null)) {
-            return self::$eventMapper[$event] ?: null;
+        $events = $this->getAuditEvents();
+        $cacheEnabled = Config::get('audit.cache_event_resolvers');
+        $cacheKey = $cacheEnabled ? serialize([static::class, $event, $events]) : null;
+
+        if ($cacheEnabled && array_key_exists($cacheKey, AuditableObserver::$eventMapper)) {
+            return AuditableObserver::$eventMapper[$cacheKey];
         }
 
-        self::$eventMapper[$event] = '';
-
-        foreach ($this->getAuditEvents() as $key => $value) {
+        $getter = null;
+        foreach ($events as $key => $value) {
             $auditableEvent = is_int($key) ? $value : $key;
+            $regex = sprintf('/%s/', preg_replace('/\*+/', '.*', $auditableEvent));
 
-            $auditableEventRegex = sprintf('/%s/', preg_replace('/\*+/', '.*', $auditableEvent));
-
-            if (preg_match($auditableEventRegex, $event)) {
-                return self::$eventMapper[$event] = is_int($key) ? sprintf('get%sEventAttributes', ucfirst($event)) : $value;
+            if (preg_match($regex, $event)) {
+                $getter = is_int($key) ? sprintf('get%sEventAttributes', ucfirst($event)) : $value;
+                break;
             }
         }
+
+        if ($cacheEnabled) {
+            AuditableObserver::$eventMapper[$cacheKey] = $getter;
+        }
+
+        return $getter;
     }
 
     /**

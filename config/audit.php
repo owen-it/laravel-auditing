@@ -46,6 +46,20 @@ return [
         'user_agent' => OwenIt\Auditing\Resolvers\UserAgentResolver::class,
         'url' => OwenIt\Auditing\Resolvers\UrlResolver::class,
     ],
+    
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Resolvers
+    |--------------------------------------------------------------------------
+    |
+    | Cache request resolver values to avoid repeatedly resolving request data.
+    | The authenticated user is always resolved from the current guards.
+    | Disable this option when running long-lived workers to prevent
+    | cached values from being shared between requests.
+    |
+    */
+    
+    'cache_resolvers' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -62,6 +76,17 @@ return [
         'deleted',
         'restored',
     ],
+    
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Event Resolvers
+    |--------------------------------------------------------------------------
+    |
+    | Cache event resolver values to avoid repeatedly resolving event data.
+    |
+    */
+    
+    'cache_event_resolvers' => false,
 
     /*
     |--------------------------------------------------------------------------
