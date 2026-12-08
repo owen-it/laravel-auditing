@@ -14,6 +14,10 @@ class UserAgentResolver implements Resolver
 
     public static function resolve(Auditable $auditable): string
     {
+        if (array_key_exists('user_agent', $auditable->preloadedResolverData ?? [])) {
+            return $auditable->preloadedResolverData['user_agent'];
+        }
+
         if (self::$resolved !== false && Config::get('audit.cache_resolvers')) {
             return self::$resolved;
         }

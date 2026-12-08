@@ -14,6 +14,10 @@ class IpAddressResolver implements Resolver
 
     public static function resolve(Auditable $auditable): string
     {
+        if (array_key_exists('ip_address', $auditable->preloadedResolverData ?? [])) {
+            return $auditable->preloadedResolverData['ip_address'];
+        }
+
         if (self::$resolved !== false && Config::get('audit.cache_resolvers')) {
             return self::$resolved;
         }

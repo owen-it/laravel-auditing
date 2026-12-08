@@ -15,6 +15,10 @@ class UrlResolver implements Resolver
 
     public static function resolve(Auditable $auditable): string
     {
+        if (array_key_exists('url', $auditable->preloadedResolverData ?? [])) {
+            return $auditable->preloadedResolverData['url'];
+        }
+
         if (self::$resolved !== false && Config::get('audit.cache_resolvers')) {
             return self::$resolved;
         }
