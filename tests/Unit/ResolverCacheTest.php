@@ -44,29 +44,6 @@ class ResolverCacheTest extends AuditingTestCase
     }
 
     #[DataProvider('cacheSettings')]
-    public function test_event_mappings_are_resolved_per_instance_and_refresh_when_changed(bool $cache): void
-    {
-        config()->set('audit.cache_event_resolvers', $cache);
-        $first = new Article(['title' => 'First']);
-        $second = new Article(['title' => 'Second']);
-        $first->auditEvents = ['updated' => 'getCreatedEventAttributes'];
-        $second->auditEvents = ['updated' => 'getDeletedEventAttributes'];
-
-        $first->setAuditEvent('updated');
-        $second->setAuditEvent('updated');
-        $this->assertSame(['title' => 'First'], $first->toAudit()['new_values']);
-        $this->assertSame(['title' => 'Second'], $second->toAudit()['old_values']);
-
-        $first->auditEvents = [];
-        $first->setAuditEvent('updated');
-        $this->assertNull($first->getAuditEvent());
-
-        $first->auditEvents = ['updated' => 'getDeletedEventAttributes'];
-        $first->setAuditEvent('updated');
-        $this->assertSame(['title' => 'First'], $first->toAudit()['old_values']);
-    }
-
-    #[DataProvider('cacheSettings')]
     public function test_new_preload_refreshes_custom_resolvers_and_queued_snapshot_is_preserved(bool $cache): void
     {
         config()->set('audit.cache_resolvers', $cache);

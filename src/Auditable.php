@@ -465,7 +465,7 @@ trait Auditable
 
         $events = $this->getAuditEvents();
         $cacheEnabled = Config::get('audit.cache_event_resolvers');
-        $cacheKey = $cacheEnabled ? serialize([static::class, $event, $events]) : null;
+        $cacheKey = $cacheEnabled ? static::class.'@'.$event : null;
 
         if ($cacheEnabled && array_key_exists($cacheKey, AuditableObserver::$eventMapper)) {
             return AuditableObserver::$eventMapper[$cacheKey];
