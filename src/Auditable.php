@@ -131,9 +131,12 @@ trait Auditable
             )));
 
             $events = array_intersect(
-                array_merge(
+                array_unique(array_merge(
                     $auditEvents,
-                    array_map(fn($event) => Str::beforeLast($event, 'ed').'ing', $auditEvents)
+                    array_intersect(['updated', 'restoring', 'restored'], $auditEvents)
+                        ? ['restoring', 'restored']
+                        : []
+                    )
                 ),
                 $observableEvents
             );

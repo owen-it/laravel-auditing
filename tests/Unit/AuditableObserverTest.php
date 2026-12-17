@@ -254,4 +254,23 @@ class AuditableObserverTest extends AuditingTestCase
 
         $this->assertSame(0, Audit::query()->count());
     }
+
+    public function test_restoring_does_not_audit_an_update_when_only_updated_is_enabled(): void
+    {
+        $this->app['config']->set('audit.skip_undeclared_events', true);
+        $this->app['config']->set('audit.events', ['updated']);
+
+        $article = Article::factory()->create();
+        $article->delete();
+        $article->restore();
+
+        $this->assertSame([], Audit::query()->orderBy('id')->pluck('event')->all());
+
+        $article->update(['title' => 'Updated after restore']);
+
+        $this->assertSame(
+            ['updated'],
+            Audit::query()->orderBy('id')->pluck('event')->all()
+        );
+    }
 }
