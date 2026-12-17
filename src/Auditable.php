@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
@@ -96,31 +97,57 @@ trait Auditable
      */
     protected static function registerAuditableObserver(): void
     {
-        $model = new static;
-
-        if ($model->shouldListenToRetrievedEvent()) {
+        if (!Config::get('audit.skip_undeclared_events')) {
             static::observe(AuditableObserver::class);
 
             return;
         }
 
-        foreach ($model->getObservableEvents() as $event) {
-            if ($event !== 'retrieved' && method_exists(AuditableObserver::class, $event)) {
-                static::registerModelEvent($event, AuditableObserver::class.'@'.$event);
-            }
-        }
-    }
-
-    /**
-     * Determine whether the retrieved event listener is needed.
-     */
-    protected function shouldListenToRetrievedEvent(): bool
-    {
         try {
-            return $this->isEventAuditable('retrieved');
+            $model = new static;
+            $auditEvents = $model->getAuditEvents();
+            $observableEvents = $model->getObservableEvents();
+
+            $auditEvents = array_filter(
+                array_merge(
+                    array_filter($auditEvents, 'is_int', ARRAY_FILTER_USE_KEY),
+                    array_keys(array_filter($auditEvents, 'is_string', ARRAY_FILTER_USE_KEY))
+                ),
+                function ($event) use($observableEvents, $model) {
+                    try {
+                        return $model->isEventAuditable($event);
+                    } catch (\Throwable) {
+                        // When it cannot be resolved on a fresh instance, keep listening
+                        return true;
+                    }
+                }
+            );
+
+            $auditEvents = array_unique(array_merge(...array_map(
+                fn($event) => str_contains($event, '*')
+                    ? array_filter($observableEvents, fn($observable) => Str::is($event, $observable))
+                    : [$event],
+                $auditEvents
+            )));
+
+            $events = array_intersect(
+                array_merge(
+                    $auditEvents,
+                    array_map(fn($event) => Str::beforeLast($event, 'ed').'ing', $auditEvents)
+                ),
+                $observableEvents
+            );
         } catch (\Throwable) {
             // When it cannot be resolved on a fresh instance, keep listening
-            return true;
+            static::observe(AuditableObserver::class);
+
+            return;
+        }
+
+        foreach ($events as $event) {
+            if (method_exists(AuditableObserver::class, $event)) {
+                static::registerModelEvent($event, AuditableObserver::class.'@'.$event);
+            }
         }
     }
 
