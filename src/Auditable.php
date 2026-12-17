@@ -105,41 +105,25 @@ trait Auditable
 
         try {
             $model = new static;
-            $auditEvents = $model->getAuditEvents();
-            $observableEvents = $model->getObservableEvents();
+            $observable = $model->getObservableEvents();
 
-            $auditEvents = array_filter(
-                array_merge(
-                    array_filter($auditEvents, 'is_int', ARRAY_FILTER_USE_KEY),
-                    array_keys(array_filter($auditEvents, 'is_string', ARRAY_FILTER_USE_KEY))
-                ),
-                function ($event) use($observableEvents, $model) {
+            $events = collect($model->getAuditEvents())
+                ->map(fn ($value, $key) => is_int($key) ? $value : $key)
+                // Expand wildcards ("updat*") against the model's observable events
+                ->flatMap(fn ($event) => str_contains($event, '*')
+                    ? array_filter($observable, fn ($o) => Str::is($event, $o))
+                    : [$event]
+                )
+                // only keep events the model can actually fire (e.g. no "restored" without SoftDeletes)
+                ->intersect($observable)
+                ->filter(function ($event) use ($model) {
                     try {
                         return $model->isEventAuditable($event);
                     } catch (\Throwable) {
-                        // When it cannot be resolved on a fresh instance, keep listening
+                        // Cannot be resolved on a fresh instance: keep listening
                         return true;
                     }
-                }
-            );
-
-            $auditEvents = array_unique(array_merge(...array_map(
-                fn($event) => str_contains($event, '*')
-                    ? array_filter($observableEvents, fn($observable) => Str::is($event, $observable))
-                    : [$event],
-                $auditEvents
-            )));
-
-            $events = array_intersect(
-                array_unique(array_merge(
-                    $auditEvents,
-                    array_intersect(['updated', 'restoring', 'restored'], $auditEvents)
-                        ? ['restoring', 'restored']
-                        : []
-                    )
-                ),
-                $observableEvents
-            );
+                });
         } catch (\Throwable) {
             // When it cannot be resolved on a fresh instance, keep listening
             static::observe(AuditableObserver::class);
@@ -147,7 +131,11 @@ trait Auditable
             return;
         }
 
-        foreach ($events as $event) {
+        if (in_array('restored', $observable) && $events->intersect(['updated', 'restored'])->isNotEmpty()) {
+            $events->push('restoring', 'restored');
+        }
+
+        foreach ($events->unique()->values()->all() as $event) {
             if (method_exists(AuditableObserver::class, $event)) {
                 static::registerModelEvent($event, AuditableObserver::class.'@'.$event);
             }
