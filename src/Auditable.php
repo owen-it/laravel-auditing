@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
@@ -76,7 +77,53 @@ trait Auditable
     public static function bootAuditable()
     {
         if (static::isAuditingEnabled()) {
-            static::observe(new AuditableObserver);
+            static::registerAuditableObserver();
+        }
+    }
+
+    /**
+     * Register the AuditableObserver on the model.
+     *
+     * The retrieved event fires for every hydrated model, so it is only
+     * listened to when it can be audited.
+     */
+    protected static function registerAuditableObserver(): void
+    {
+        if (!Config::get('audit.skip_undeclared_events')) {
+            static::observe(AuditableObserver::class);
+
+            return;
+        }
+
+        try {
+            $model = new static;
+            $observable = $model->getObservableEvents();
+
+            $events = collect($model->getAuditEvents())
+                ->map(fn ($value, $key) => is_int($key) ? $value : $key)
+                // Expand wildcards ("updat*") against the model's observable events
+                ->flatMap(fn ($event) => str_contains($event, '*')
+                    ? array_filter($observable, fn ($o) => Str::is($event, $o))
+                    : [$event]
+                )
+                // only keep events the model can actually fire (e.g. no "restored" without SoftDeletes)
+                ->intersect($observable)
+                ->filter(fn ($event) => $model->isEventAuditable($event));
+        } catch (\Throwable $exception) {
+            // When it cannot be resolved on a fresh instance, keep listening
+            static::observe(AuditableObserver::class);
+
+            return;
+        }
+
+        if (in_array('restored', $observable) && $events->intersect(['updated', 'restored'])->isNotEmpty()) {
+            $events->push('restoring', 'restored');
+        }
+
+        foreach ($events->unique()->values()->all() as $event) {
+            if (method_exists(AuditableObserver::class, $event)) {
+                static::registerModelEvent($event, AuditableObserver::class.'@'.$event);
+            }
         }
     }
 

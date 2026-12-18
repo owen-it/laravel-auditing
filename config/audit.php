@@ -65,6 +65,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Skip Undeclared Audit Events in Observer
+    |--------------------------------------------------------------------------
+    |
+    | Whether to skip registering undeclared audit events.
+    | When enabled, events added dynamically after the observer is booted will not be observed.
+    |
+    */
+
+    'skip_undeclared_events' => false,
+
+    /*
+    |--------------------------------------------------------------------------
     | Strict Mode
     |--------------------------------------------------------------------------
     |
