@@ -19,6 +19,7 @@ use OwenIt\Auditing\Tests\fixtures\TenantResolver;
 use OwenIt\Auditing\Tests\Models\Article;
 use OwenIt\Auditing\Tests\Models\ArticleCustomAuditMorph;
 use OwenIt\Auditing\Tests\Models\ArticleExcludes;
+use OwenIt\Auditing\Tests\Models\ArticleRedacted;
 use OwenIt\Auditing\Tests\Models\Category;
 use OwenIt\Auditing\Tests\Models\Group;
 use OwenIt\Auditing\Tests\Models\User;
@@ -1044,5 +1045,20 @@ class AuditingTest extends AuditingTestCase
         $this->assertSame($group->getKey(), $attachedGroup);
         $this->assertSame(1, $detachedGroups);
         $this->assertGreaterThan($no_of_audits_before, $no_of_audits_after);
+    }
+
+    public function test_it_will_audit_models_with_redacted_multibyte_attributes(): void
+    {
+        ArticleRedacted::query()->forceCreate([
+            'title' => 'René',
+            'content' => 'Jürgen Müller',
+            'reviewed' => 0,
+            'published_at' => null,
+        ]);
+
+        $audit = Audit::query()->firstOrFail();
+
+        $this->assertSame('###é', $audit->new_values['title']);
+        $this->assertSame('Jü###########', $audit->new_values['content']);
     }
 }
