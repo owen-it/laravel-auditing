@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
@@ -456,11 +457,7 @@ trait Auditable
         }
 
         foreach ($this->getAuditEvents() as $key => $value) {
-            $auditableEvent = is_int($key) ? $value : $key;
-
-            $auditableEventRegex = sprintf('/%s/', preg_replace('/\*+/', '.*', $auditableEvent));
-
-            if (preg_match($auditableEventRegex, $event)) {
+            if (Str::is(is_int($key) ? $value : $key, $event)) {
                 return is_int($key) ? sprintf('get%sEventAttributes', ucfirst($event)) : $value;
             }
         }
