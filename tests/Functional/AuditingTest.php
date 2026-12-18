@@ -289,6 +289,23 @@ class AuditingTest extends AuditingTestCase
         $this->assertSame(2, Audit::query()->count());
     }
 
+    public function test_it_will_audit_all_on_wildcard(): void
+    {
+        $this->app['config']->set('audit.console', true);
+        $this->app['config']->set('audit.events', ['*']);
+
+        Article::factory()->create();
+        $article = Article::first();
+        $article->delete();
+        $article->restore();
+        $article->update(['title' => 'Updated after restore']);
+
+        $this->assertSame(
+            ['created', 'retrieved', 'deleted', 'restored', 'updated'],
+            Audit::query()->orderBy('id')->pluck('event')->all()
+        );
+    }
+
     public function test_it_will_not_audit_regex_or_substring_events(): void
     {
         $this->app['config']->set('audit.console', true);
