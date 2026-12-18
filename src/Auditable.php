@@ -116,14 +116,7 @@ trait Auditable
                 )
                 // only keep events the model can actually fire (e.g. no "restored" without SoftDeletes)
                 ->intersect($observable)
-                ->filter(function ($event) use ($model) {
-                    try {
-                        return $model->isEventAuditable($event);
-                    } catch (\Throwable) {
-                        // Cannot be resolved on a fresh instance: keep listening
-                        return true;
-                    }
-                });
+                ->filter(function ($event) => $model->isEventAuditable($event));
         } catch (\Throwable) {
             // When it cannot be resolved on a fresh instance, keep listening
             static::observe(AuditableObserver::class);
